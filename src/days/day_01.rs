@@ -8,7 +8,7 @@ pub fn day_01_1() {
         .expect("Could not read values from file");
 
     let a = find_3_most_common(&values);
-    println!("Result 01: {}", a[0] * a[1] * a[2]);
+    println!("Result 01/1: {}", a[0] * a[1] * a[2]);
 }
 
 pub fn day_01_2() {
@@ -16,5 +16,5 @@ pub fn day_01_2() {
         .expect("Could not read values from file");
 
     let a = find_3_least_common(&values);
-    println!("Result 02: {}", a[0] * a[1] * a[2]);
+    println!("Result 01/2: {}", a[0] * a[1] * a[2]);
 }

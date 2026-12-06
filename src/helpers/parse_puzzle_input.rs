@@ -5,8 +5,6 @@ use std::{
     path::Path,
 };
 
-use crate::helpers::parse_puzzle_input::parse_mode::VectorU32;
-
 pub trait Parser {
     type Output;
 
