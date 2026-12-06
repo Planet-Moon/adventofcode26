@@ -1,7 +1,7 @@
 use anyhow::{Result, anyhow};
 use std::{
     fs::File,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Read},
     path::Path,
 };
 
@@ -19,11 +19,23 @@ pub mod parse_mode {
     pub struct String;
 }
 
-impl Parser for VectorU32 {
+impl Parser for parse_mode::VectorU32 {
     type Output = Vec<u32>;
 
     fn parse(path: &Path) -> Result<Self::Output> {
         parse_to_vec_u32(path)
+    }
+}
+
+impl Parser for parse_mode::String {
+    type Output = String;
+
+    fn parse(path: &Path) -> Result<Self::Output> {
+        let file = File::open(path)?;
+        let mut reader = BufReader::new(file);
+        let mut buf = String::new();
+        let _ = reader.read_to_string(&mut buf)?;
+        Ok(buf)
     }
 }
 
@@ -54,6 +66,13 @@ mod tests {
     fn test_parse_to_vec_u32() {
         let path = "inputs/01.txt";
         let r = parse_puzzle_input(path, parse_mode::VectorU32).expect("Could not parse values");
+        println!("values: {:?}", r);
+    }
+
+    #[test]
+    fn test_parse_to_string() {
+        let path = "inputs/02.txt";
+        let r = parse_puzzle_input(path, parse_mode::String).expect("Could not parse values");
         println!("values: {:?}", r);
     }
 }

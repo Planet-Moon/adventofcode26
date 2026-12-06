@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["day01"]
+default = ["day02"]
 day01 = []
 day02 = ["day01"]
 
