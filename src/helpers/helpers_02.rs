@@ -47,10 +47,7 @@ fn calculate_distance_map_from_current_pos(
 ) -> Result<PatternMap> {
     let mut result = PatternMap::new();
     for char in pattern.keys() {
-        result.insert(
-            *char,
-            calculate_forward_distance(pattern, position, char).expect("Cannot calculate distance"),
-        );
+        result.insert(*char, calculate_forward_distance(pattern, position, char)?);
     }
     Ok(result)
 }
@@ -60,11 +57,15 @@ pub fn sort_program(program: &[char]) -> Result<Vec<char>> {
     result.reserve_exact(program.len());
     let pattern = init_pattern();
     let mut histogram = crate::helpers::helpers_01::create_histogram(program);
+    let initial_char = 'r'; // starting point always on r
     loop {
         if histogram.is_empty() {
             break;
         }
-        let map = calculate_distance_map_from_current_pos(&pattern, result.last().unwrap_or(&'r'))?; // starting point always on r
+        let map = calculate_distance_map_from_current_pos(
+            &pattern,
+            result.last().unwrap_or(&initial_char),
+        )?;
         let map_vec = {
             let mut tmp = map.into_iter().collect::<Vec<_>>();
             tmp.sort_by_key(|(_, distance)| Reverse(*distance));
