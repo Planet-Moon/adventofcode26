@@ -103,21 +103,19 @@ fn check_for_duplicate_square(
 }
 
 pub fn count_rotated_squares(input: &TreeList) -> Result<usize> {
-    let (x_max, x_min) = {
-        let it = input.iter().map(|t| t.x);
-        (
-            it.clone().max().expect("Cound not find max"),
-            it.min().expect("Could not find min"),
-        )
-    };
+    let (x_min, x_max) = input
+        .iter()
+        .map(|t| t.x)
+        .minmax()
+        .into_option()
+        .expect("Could not find min and max");
     println!("x min {x_min}, max {x_max}");
-    let (y_max, y_min) = {
-        let it = input.iter().map(|t| t.y);
-        (
-            it.clone().max().expect("Cound not find max"),
-            it.min().expect("Could not find min"),
-        )
-    };
+    let (y_min, y_max) = input
+        .iter()
+        .map(|t| t.y)
+        .minmax()
+        .into_option()
+        .expect("Could not find min and max");
     println!("y min {y_min}, max {y_max}");
 
     let mut squares: Vec<(&Tree, &Tree, &Tree, &Tree)> = Vec::new();
