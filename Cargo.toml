@@ -4,9 +4,12 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["day02"]
+default = ["day03"]
 day01 = []
 day02 = ["day01"]
+day03 = ["day02", "dep:find_all", "dep:itertools"]
 
 [dependencies]
 anyhow = "1.0.105"
+find_all = { version = "2.0.0", optional = true }
+itertools = { version = "0.15.0", optional = true }
