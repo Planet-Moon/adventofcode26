@@ -12,29 +12,6 @@ fn find_tree_at_pos_xy(input: &TreeList, x: usize, y: usize) -> Option<&Tree> {
     input.iter().find(|t| t.x == x && t.y == y)
 }
 
-use find_all::FindAll;
-fn find_all_with_feature<T, P>(input: &[T], mut predicate: P) -> Vec<&T>
-where
-    P: FnMut(&T) -> bool,
-{
-    let t = input.iter().find_all(|x| predicate(x));
-    let mut result = Vec::new();
-    if let Some(a) = t {
-        for idx in a {
-            result.push(&input[idx]);
-        }
-    }
-    result
-}
-
-// fn find_trees_at_pos_x(input: &TreeList, x: usize) -> Vec<&Tree> {
-//     find_all_with_feature(input, |t| t.x == x)
-// }
-
-// fn find_trees_at_pos_y(input: &TreeList, y: usize) -> Vec<&Tree> {
-//     find_all_with_feature(input, |t| t.y == y)
-// }
-
 pub fn count_squares(input: &TreeList) -> Result<usize> {
     let (x_max, x_min) = {
         let it = input.iter().map(|t| t.x);
@@ -109,14 +86,12 @@ pub fn count_rotated_squares(input: &TreeList) -> Result<usize> {
         .minmax()
         .into_option()
         .expect("Could not find min and max");
-    println!("x min {x_min}, max {x_max}");
     let (y_min, y_max) = input
         .iter()
         .map(|t| t.y)
         .minmax()
         .into_option()
         .expect("Could not find min and max");
-    println!("y min {y_min}, max {y_max}");
 
     let mut squares: Vec<(&Tree, &Tree, &Tree, &Tree)> = Vec::new();
     for y in y_min..=y_max {
@@ -126,36 +101,39 @@ pub fn count_rotated_squares(input: &TreeList) -> Result<usize> {
                 continue;
             }
             let tree = tree.unwrap();
-            println!("T {tree:?}");
-            for ray_y in 0..=y_max {
-                for ray_x in 0..=x_max {
+            for ray_y in y..=y_max {
+                for ray_x in (x + 1)..=x_max {
                     if (ray_x == tree.x) && (ray_y == tree.y) {
                         continue;
                     }
                     if let Some(next) = find_tree_at_pos_xy(input, ray_x, ray_y) {
-                        println!(" n {next:?}");
                         let vector = (ray_x as i32 - x as i32, ray_y as i32 - y as i32);
-                        let vector_90 = (vector.1, vector.0);
+                        let vector_90 = (-vector.1, vector.0); // left hand normal vector
                         let vector_diag = (vector.0 + vector_90.0, vector.1 + vector_90.1);
 
                         let position_90 =
                             ((tree.x as i32 + vector_90.0), (tree.y as i32 + vector_90.1));
                         let position_diag = (
                             (tree.x as i32 + vector_diag.0),
-                            (tree.x as i32 + vector_diag.1),
+                            (tree.y as i32 + vector_diag.1),
                         );
 
                         let is_within_bounds = {
                             let x_max = x_max as i32;
+                            let x_min = x_min as i32;
                             let y_max = y_max as i32;
+                            let y_min = y_min as i32;
                             move |to_check: &(i32, i32)| {
-                                (to_check.0 >= 0 && to_check.0 <= x_max)
-                                    && (to_check.1 >= 0 && to_check.1 <= y_max)
+                                let x_bounds = to_check.0 >= x_min && to_check.0 <= x_max;
+                                let y_bounds = to_check.1 >= y_min && to_check.1 <= y_max;
+                                x_bounds && y_bounds
                             }
                         };
 
-                        if !is_within_bounds(&position_90) || !is_within_bounds(&position_diag) {
-                            println!("Out of bounds");
+                        if !is_within_bounds(&position_90) {
+                            continue;
+                        }
+                        if !is_within_bounds(&position_diag) {
                             continue;
                         }
 
@@ -164,17 +142,13 @@ pub fn count_rotated_squares(input: &TreeList) -> Result<usize> {
                             position_90.0 as usize,
                             position_90.1 as usize,
                         ) {
-                            println!("  r {rot:?}");
                             if let Some(diag) = find_tree_at_pos_xy(
                                 input,
                                 position_diag.0 as usize,
                                 position_diag.1 as usize,
                             ) {
-                                println!("   d {diag:?}");
                                 let new_square = (tree, next, rot, diag);
-                                println!("Propose: {new_square:?}");
                                 if !check_for_duplicate_square(&squares, &new_square) {
-                                    println!("  Added");
                                     squares.push(new_square);
                                 }
                             }
@@ -251,7 +225,7 @@ mod helpers_03_test {
     fn example_2() {
         let test_inputs = TEST_INPUTS_2;
         // let test_inputs = vec![TEST_INPUTS_2[1]];
-        let test_inputs = &TEST_INPUTS_2[1..];
+        // let test_inputs = &TEST_INPUTS_2[1..];
         for (idx, (input, expected_squared)) in test_inputs.iter().enumerate() {
             let tree_list = parse_mode::TreeList::parse_str(input).expect("Could not parse input");
             println!("Running input {idx}:");
