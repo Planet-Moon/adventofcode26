@@ -141,16 +141,14 @@ pub fn count_rotated_squares(input: &TreeList) -> Result<usize> {
                             input,
                             position_90.0 as usize,
                             position_90.1 as usize,
+                        ) && let Some(diag) = find_tree_at_pos_xy(
+                            input,
+                            position_diag.0 as usize,
+                            position_diag.1 as usize,
                         ) {
-                            if let Some(diag) = find_tree_at_pos_xy(
-                                input,
-                                position_diag.0 as usize,
-                                position_diag.1 as usize,
-                            ) {
-                                let new_square = (tree, next, rot, diag);
-                                if !check_for_duplicate_square(&squares, &new_square) {
-                                    squares.push(new_square);
-                                }
+                            let new_square = (tree, next, rot, diag);
+                            if !check_for_duplicate_square(&squares, &new_square) {
+                                squares.push(new_square);
                             }
                         }
                     }
