@@ -17,7 +17,11 @@ pub fn day_04_1() {
 
 pub fn day_04_2() {
     let path = "inputs/04.txt";
+    let barcode =
+        parse_puzzle_input(path, parse_mode::MultiLineBarCode).expect("Could not parse input");
     // let r = parse_puzzle_input(path, parse_mode::TreeList).expect("Could not parse values");
 
-    // println!("Result 03/2: {squares}");
+    let result = calculate_min_instruction(&barcode).unwrap().len();
+
+    println!("Result 04/2: {result}");
 }

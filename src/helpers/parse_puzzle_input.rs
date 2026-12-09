@@ -22,9 +22,10 @@ pub(crate) mod parse_mode {
     pub struct TreeList;
     #[cfg(feature = "day04")]
     pub struct ShippingBarCode;
+    #[cfg(feature = "day04")]
+    pub struct MultiLineBarCode;
 }
 
-#[cfg(test)]
 fn path_to_string(path: &Path) -> Result<String> {
     let file = File::open(path)?;
     let mut reader = BufReader::new(file);
@@ -102,18 +103,23 @@ mod day03 {
 
 #[cfg(feature = "day04")]
 mod day04 {
+    use itertools::Itertools;
+
     use super::*;
     use crate::helpers::helpers_04::{ShippingBarCode, ShippingBarCodeColor};
 
     fn convert_to_shipping_barcode(input: &[&str]) -> Result<Vec<ShippingBarCode>> {
         input
             .iter()
-            .map(|line| {
-                line.chars()
-                    .map(|c| ShippingBarCodeColor::try_from(&c))
-                    .collect::<Result<Vec<_>>>()
-            })
+            .map(|&line| convert_str_to_shipping_barcode(line))
             .collect::<Result<Vec<Vec<_>>>>()
+    }
+
+    fn convert_str_to_shipping_barcode(input: &str) -> Result<ShippingBarCode> {
+        input
+            .chars()
+            .map(|c| ShippingBarCodeColor::try_from(&c))
+            .collect::<Result<Vec<_>>>()
     }
 
     impl Parser for parse_mode::ShippingBarCode {
@@ -129,6 +135,21 @@ mod day04 {
         fn parse_str(input: &str) -> Result<Self::Output> {
             let lines = input.split_whitespace().collect::<Vec<&str>>();
             convert_to_shipping_barcode(&lines)
+        }
+    }
+
+    impl Parser for parse_mode::MultiLineBarCode {
+        type Output = crate::helpers::helpers_04::ShippingBarCode;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let lines = path_to_string(path)?;
+            let line = lines.split_whitespace().join("");
+            convert_str_to_shipping_barcode(line.as_str())
+        }
+
+        #[cfg(test)]
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            convert_str_to_shipping_barcode(input)
         }
     }
 }

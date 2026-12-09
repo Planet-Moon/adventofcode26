@@ -47,75 +47,59 @@ fn check_printable(
     instruction: &[ShippingBarCodeColor],
     damaged_barcode_reference: &[ShippingBarCodeColor],
 ) -> Option<usize> {
-    let mut print_output = ShippingBarCode::new();
-    let mut number_of_cycles = 0;
-    while print_output.len() < damaged_barcode_reference.len() {
-        print_output.extend_from_slice(instruction);
-        number_of_cycles += 1;
-    }
-    for (damaged_ref, printed) in damaged_barcode_reference.iter().zip(print_output.iter()) {
-        if *damaged_ref == ShippingBarCodeColor::Any {
+    let barcode_len = damaged_barcode_reference.len();
+    let inst_len = instruction.len();
+    let number_of_cycles = (barcode_len + inst_len - 1) / inst_len;
+
+    for (i, &ref_color) in damaged_barcode_reference.iter().enumerate() {
+        if ref_color == ShippingBarCodeColor::Any {
             continue;
-        } else if *damaged_ref != *printed {
+        }
+
+        let printed_color = instruction[i % inst_len];
+        if ref_color != printed_color {
             return None;
         }
     }
+
     Some(number_of_cycles)
 }
 
 pub(crate) fn calculate_min_instruction(input: &ShippingBarCode) -> Result<ShippingBarCode> {
-    for length in 1..=input.len() {
-        let base_instruction = &input[0..length];
+    let input_len = input.len();
+    for length in 1..=input_len {
+        // Optional: Print progress every 100 lengths
+        if length % 100 == 0 {
+            println!("Checking length: {}", length);
+        }
 
-        for variant in try_all_combinations(base_instruction) {
-            if check_printable(&variant, input).is_some() {
-                return Ok(variant);
+        let mut instruction: Vec<ShippingBarCodeColor> = vec![ShippingBarCodeColor::Any; length];
+        let mut possible = true;
+
+        for (i, &color) in input.iter().enumerate() {
+            if color != ShippingBarCodeColor::Any {
+                let idx = i % length;
+                if instruction[idx] != ShippingBarCodeColor::Any && instruction[idx] != color {
+                    possible = false;
+                    break;
+                }
+                instruction[idx] = color;
+            }
+        }
+
+        if possible {
+            for color in instruction.iter_mut() {
+                if *color == ShippingBarCodeColor::Any {
+                    *color = ShippingBarCodeColor::Red;
+                }
+            }
+
+            if check_printable(&instruction, input).is_some() {
+                return Ok(instruction);
             }
         }
     }
     Err(anyhow!("No instruction was found"))
-}
-
-fn try_all_combinations(base: &[ShippingBarCodeColor]) -> Vec<ShippingBarCode> {
-    let mut variants = Vec::new();
-    let mut current = base.to_vec();
-    let quest_indices = base
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| **c == ShippingBarCodeColor::Any)
-        .map(|(i, _)| i)
-        .collect::<Vec<_>>();
-
-    if quest_indices.is_empty() {
-        variants.push(current);
-        return variants;
-    }
-
-    fn solve(
-        indices: &[usize],
-        colors: &[ShippingBarCodeColor],
-        current: &mut Vec<ShippingBarCodeColor>,
-        variants: &mut Vec<ShippingBarCode>,
-    ) {
-        if indices.is_empty() {
-            variants.push(current.clone());
-            return;
-        }
-
-        let idx = indices[0];
-        for color in colors {
-            current[idx] = *color;
-            solve(&indices[1..], colors, current, variants);
-        }
-    }
-
-    solve(
-        &quest_indices,
-        &ShippingBarCodeColor::specifics(),
-        &mut current,
-        &mut variants,
-    );
-    variants
 }
 
 #[cfg(test)]
