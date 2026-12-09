@@ -50,8 +50,10 @@ fn find_occurences(
     refernce: &[ShippingBarCodeColor],
     searched: &[ShippingBarCodeColor],
 ) -> Result<Vec<usize>> {
-    if searched.is_empty() {
+    if searched.len() == 0 {
         return Err(anyhow!("Empty search slice"));
+    } else if refernce.len() == 0 {
+        return Err(anyhow!("Empty reference slice"));
     } else if searched.len() > refernce.len() {
         return Err(anyhow!(
             "Search slice too long - {} vs. {}",
@@ -70,15 +72,15 @@ fn find_occurences(
 use find_all::FindAll;
 fn find_patterns(input: &[ShippingBarCodeColor]) -> HashMap<ShippingBarCode, usize> {
     let mut result = HashMap::new();
-    println!("find patterns");
-    for subslice_len in 1..input.len() {
+    // println!("find patterns");
+    for subslice_len in 0..input.len() {
         // add to subslice length here
         for start_idx in 0..(input.len() - subslice_len) {
             // move subslice starting position here
             // input.len() - subslice_len is to avoid reading outside of input slice
             let end_idx = start_idx + subslice_len;
             // println!("start idx: {start_idx}, end idx: {end_idx}");
-            let slice = &input[start_idx..end_idx];
+            let slice = &input[start_idx..=end_idx];
             // println!("sub: {slice:?}");
 
             let mut variants = Vec::new();
@@ -104,11 +106,11 @@ fn find_patterns(input: &[ShippingBarCodeColor]) -> HashMap<ShippingBarCode, usi
             }
             // now there should be no questionmarks left and instead all permutations in variariants
             // println!("Variants {variants:?}");
-            for variant in variants {
+            for variant in variants.iter().filter(|code| code.len() > 0) {
                 assert!(variant.iter().find(|&e| *e == ShippingBarCodeColor::Any) == None);
                 let occuring_idx = find_occurences(input, &variant).expect("Sould've found one...");
-                if result.contains_key(&variant) {
-                    *result.get_mut(&variant).unwrap() += occuring_idx.len();
+                if result.contains_key(variant) {
+                    *result.get_mut(variant).unwrap() += occuring_idx.len();
                 } else {
                     result.insert(variant.to_vec(), occuring_idx.len());
                 }
@@ -120,41 +122,81 @@ fn find_patterns(input: &[ShippingBarCodeColor]) -> HashMap<ShippingBarCode, usi
 
 fn check_printable(
     instruction: &[ShippingBarCodeColor],
-    expected: &[ShippingBarCodeColor],
+    damaged_barcode_reference: &[ShippingBarCodeColor],
 ) -> Option<usize> {
-    let mut printed = ShippingBarCode::new();
+    let mut print_output = ShippingBarCode::new();
     let mut number_of_cycles = 0;
-    while printed.len() < expected.len() {
-        printed.extend_from_slice(instruction);
+    while print_output.len() < damaged_barcode_reference.len() {
+        print_output.extend_from_slice(instruction);
         number_of_cycles += 1;
     }
-    for (expected, printed) in expected.iter().zip(printed) {
-        if *expected == ShippingBarCodeColor::Any {
+    for (damaged_ref, printed) in damaged_barcode_reference.iter().zip(print_output.iter()) {
+        if *damaged_ref == ShippingBarCodeColor::Any {
             continue;
-        } else if *expected != printed {
+        } else if *damaged_ref != *printed {
             return None;
         }
     }
+    // println!(
+    //     "Expected: {:?}, Instruction: {:?}, Printed: {:?}, Cycles: {:?}",
+    //     damaged_barcode_reference, instruction, print_output, number_of_cycles
+    // );
     Some(number_of_cycles)
 }
 
-pub(crate) fn calculate_min_instruction(input: &ShippingBarCode) -> Result<ShippingBarCode> {
-    let mut a = find_patterns(input).into_iter().collect::<Vec<_>>();
-    a.sort_by_key(|(a, _)| Reverse(a.len()));
+#[derive(Debug)]
+struct Instruction {
+    code: ShippingBarCode,
+    frequency: usize,
+    print_cycles: usize,
+}
 
-    let mut a = a
-        .iter()
-        .map(|(color, freq)| (color, freq, check_printable(color, input)))
+#[derive(Debug)]
+struct InstructionUnchecked {
+    code: ShippingBarCode,
+    frequency: usize,
+}
+
+pub(crate) fn calculate_min_instruction(input: &ShippingBarCode) -> Result<ShippingBarCode> {
+    let possible_instructions = find_patterns(input)
+        .into_iter()
+        .map(|(code, freq)| InstructionUnchecked {
+            code,
+            frequency: freq,
+        })
+        .sorted_by_key(|InstructionUnchecked { code, .. }| Reverse(code.len()))
         .collect::<Vec<_>>();
 
-    a.sort_by_key(|(_, _, c)| Reverse(*c));
-
-    // for (c, f, w) in a {
-    //     println!("{c:?}: {f}, {w:?}");
-    // }
-    match a.first() {
-        Some(v) => Ok(v.0.clone()),
-        None => Err(anyhow!("Couldn't find instruction")),
+    let instructions_ranked = possible_instructions
+        .into_iter()
+        .map(|InstructionUnchecked { code, frequency }| {
+            let code_clone = code.clone();
+            (
+                InstructionUnchecked { code, frequency },
+                check_printable(&code_clone, input),
+            )
+        })
+        .filter(|(_, number_of_print_cycles)| number_of_print_cycles.is_some())
+        .map(|(unchecked_instruction, print_cycles)| Instruction {
+            code: unchecked_instruction.code,
+            frequency: unchecked_instruction.frequency,
+            print_cycles: print_cycles.unwrap(),
+        })
+        .sorted_by_key(|Instruction { code, .. }| code.len())
+        .collect::<Vec<_>>();
+    {
+        let length = if instructions_ranked.len() > 5 {
+            5
+        } else {
+            instructions_ranked.len()
+        };
+        // println!("Patterns ranked: {:?}", &instructions_ranked[0..length]);
+    }
+    if instructions_ranked.len() == 0 {
+        // eprintln!("Could not find pattern for {:?}", input);
+        return Err(anyhow!("Couldn't find instruction"));
+    } else {
+        Ok(instructions_ranked.first().unwrap().code.clone())
     }
 }
 
@@ -240,7 +282,13 @@ mod helpers_04_test {
         expected: &[ShippingBarCodeColor],
     ) -> Result<()> {
         if to_test.len() != expected.len() {
-            return Err(anyhow!("Length mismatch"));
+            return Err(anyhow!(
+                "Length mismatch.\n\tGot\t\t{:?}({})\n\tExpected\t{:?}({})",
+                to_test,
+                to_test.len(),
+                expected,
+                expected.len()
+            ));
         }
         for (t, e) in to_test.iter().zip(expected) {
             if *e == ShippingBarCodeColor::Any {
@@ -261,20 +309,37 @@ mod helpers_04_test {
         let test_inputs =
             TEST_INPUTS_1.map(|ti| convert_input_to_testable_data(&ti).expect("Test data fail"));
         // let test_inputs = vec![TEST_INPUTS[3]];
-        for (idx, ti) in test_inputs[1..3].iter().enumerate() {
-            println!("Input {idx}");
+        let mut sum = 0;
+        for (idx, ti) in test_inputs[0..].iter().enumerate() {
+            println!("Input {idx}: {:?}", ti.barcode);
             let instruction =
                 calculate_min_instruction(&ti.barcode).expect("Could not create instruction");
 
-            match compare_instructions(&instruction, &ti.instruction) {
-                Ok(_) => assert!(true),
-                Err(e) => {
-                    eprintln!("{e}");
-                    assert!(false);
-                }
-            }
+            println!("\tInstruction: {:?}", instruction);
+            assert!(
+                check_printable(&ti.instruction, &ti.barcode).is_some(),
+                "Test input instruction is not printable. Bug in \"check_printable\""
+            );
+            assert!(
+                check_printable(&instruction, &ti.barcode).is_some(),
+                "Found instruction is not printable. Bug in \"calculate_min_instruction\""
+            );
             assert_eq!(instruction.len(), ti.instruction_len);
             println!("  Ok");
+            sum += instruction.len();
+        }
+        assert_eq!(sum, 16);
+    }
+
+    #[test]
+    fn test_slicing() {
+        let input = "abcd";
+        for length in 0..input.len() {
+            for start in 0..(input.len() - length) {
+                let end = start + length;
+                let slice = &input[start..=end];
+                println!("{slice}");
+            }
         }
     }
 

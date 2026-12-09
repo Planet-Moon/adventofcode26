@@ -148,6 +148,7 @@ fn parse_to_vec_u32(input: &str) -> Result<Vec<u32>> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "day01")]
     #[test]
     fn test_parse_to_vec_u32() {
         let path = "inputs/01.txt";
@@ -155,6 +156,7 @@ mod tests {
         println!("values: {:?}", r);
     }
 
+    #[cfg(feature = "day02")]
     #[test]
     fn test_parse_to_string() {
         let path = "inputs/02.txt";
@@ -162,6 +164,7 @@ mod tests {
         println!("values: {:?}", r);
     }
 
+    #[cfg(feature = "day03")]
     #[test]
     fn test_parse_to_treelist() {
         let path = "inputs/03.txt";

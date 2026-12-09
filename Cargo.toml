@@ -7,8 +7,8 @@ edition = "2024"
 default = ["day04"]
 day01 = []
 day02 = ["day01"]
-day03 = ["day02", "dep:itertools"]
-day04 = ["day03"]
+day03 = ["dep:itertools"]
+day04 = ["dep:itertools"]
 
 [dependencies]
 anyhow = "1.0.105"
