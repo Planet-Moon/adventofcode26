@@ -99,19 +99,16 @@ fn find_all_variants(input: &[ButtonPress]) -> Vec<Vec<&ButtonPress>> {
 
 fn button_action(screen: &mut String, button: &ButtonPress) {
     let screen_number: i32 = screen.parse().unwrap();
-    println!("number: {screen_number}");
     match button {
         ButtonPress::Append(v) => screen.push_str(&v.to_string()),
         ButtonPress::Multiply(v) => {
-            let v = screen_number * *v;
-            screen.push_str(&v.to_string());
+            *screen = format!("{}", screen_number * (*v));
         }
         ButtonPress::Divide(v) => {
-            let v = screen_number / *v;
-            screen.push_str(&v.to_string());
+            *screen = format!("{}", screen_number / (*v));
         }
         ButtonPress::Replace(r, v) => {
-            let _ = screen.replace(&r.to_string(), &v.to_string());
+            *screen = screen.replace(&r.to_string(), &v.to_string());
         }
         ButtonPress::ToOctal => {
             *screen = format!("{:o}", screen_number);
@@ -120,6 +117,7 @@ fn button_action(screen: &mut String, button: &ButtonPress) {
             let _ = screen.split_off(1);
         }
     }
+    // println!("button: {button:?}, number: {screen_number}, screen: {screen}");
 }
 
 fn execute_button_actions(input: &[&ButtonPress]) -> String {
@@ -165,7 +163,7 @@ mod helpers_05_test {
 
     #[test]
     fn example_input_0() {
-        for (idx, (number, instruction)) in EXAMPLE_PERMUTATIONS[1..2].iter().enumerate() {
+        for (idx, (number, instruction)) in EXAMPLE_PERMUTATIONS.iter().enumerate() {
             let buttons =
                 <parse_puzzle_input::parse_mode::ButtonCode as Parser>::parse_str(instruction)
                     .unwrap();
@@ -173,7 +171,7 @@ mod helpers_05_test {
             let screen = execute_button_actions(&a);
             let v: i32 = screen.parse().unwrap();
             println!("Idx {idx}");
-            println!("Got {v}, expected {number}");
+            println!("Inst: {instruction}, got {v}, expected {number}");
             assert_eq!(v, *number);
         }
     }
@@ -189,5 +187,20 @@ mod helpers_05_test {
         let number = execute_button_actions(&permutations[0]);
         println!("Number: {:?}", number);
         todo!()
+    }
+
+    #[test]
+    fn idiv() {
+        assert_eq!(9i32 / 2i32, 4i32);
+    }
+
+    #[test]
+    fn btn_div() {
+        let buttons = vec![ButtonPress::Append(9), ButtonPress::Divide(2)];
+        let mut screen = "0".to_string();
+        button_action(&mut screen, &buttons[0]);
+        assert_eq!("09", screen);
+        button_action(&mut screen, &buttons[1]);
+        assert_eq!("4", screen);
     }
 }
