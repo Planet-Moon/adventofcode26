@@ -219,44 +219,4 @@ mod helpers_04_test {
         }
         assert_eq!(sum, 16);
     }
-
-    #[test]
-    fn test_slicing() {
-        let input = "abcd";
-        for length in 0..input.len() {
-            for start in 0..(input.len() - length) {
-                let end = start + length;
-                let slice = &input[start..=end];
-                println!("{slice}");
-            }
-        }
-    }
-
-    const TEST_INPUTS_2: [(&'static str, usize); 8] = [
-        ("#...#\r\n.....\r\n.....\r\n.....\r\n#...#\r\n", 1),
-        (".#...\r....#\r.....\r#....\r...#.", 1),
-        ("..#..\r.....\r#...#\r.....\r..#..", 1),
-        (
-            "....#..\r.......\r#......\r.......\r......#\r.......\r..#....",
-            1,
-        ),
-        (
-            "#..#..#\r.......\r.......\r#..#..#\r.......\r.......\r#..#..#",
-            6,
-        ),
-        (
-            "..#....\r....#..\r.#....#\r...#...\r#....#.\r..#....\r....#..",
-            6,
-        ),
-        ("#.###\r.##.#\r##.##\r.#.#.\r.##.#", 5),
-        (
-            "#######\r#######\r#######\r#######\r#######\r#######\r#######",
-            196,
-        ),
-    ];
-
-    #[test]
-    fn example_2() {
-        let test_inputs = TEST_INPUTS_2;
-    }
 }
