@@ -1,7 +1,7 @@
-use anyhow::{Error, Result, anyhow};
+use anyhow::{Result, anyhow};
 use std::{
     fs::File,
-    io::{BufRead, BufReader, Read},
+    io::{BufRead, BufReader},
     path::Path,
 };
 
@@ -9,10 +9,12 @@ pub(crate) trait Parser {
     type Output;
 
     fn parse(path: &Path) -> Result<Self::Output>;
+    #[cfg(test)]
     fn parse_str(input: &str) -> Result<Self::Output>;
 }
 
 pub(crate) mod parse_mode {
+    #[cfg(feature = "day01")]
     pub struct VectorU32;
     #[cfg(feature = "day02")]
     pub struct String;
@@ -22,10 +24,12 @@ pub(crate) mod parse_mode {
     pub struct ShippingBarCode;
 }
 
+#[cfg(test)]
 fn path_to_string(path: &Path) -> Result<String> {
     let file = File::open(path)?;
     let mut reader = BufReader::new(file);
     let mut buf = String::new();
+    use std::io::Read;
     let _ = reader.read_to_string(&mut buf)?;
     Ok(buf)
 }
@@ -42,6 +46,7 @@ fn path_to_string_vec(path: &Path) -> Result<Vec<String>> {
         .collect::<Result<Vec<String>>>()
 }
 
+#[cfg(feature = "day01")]
 impl Parser for parse_mode::VectorU32 {
     type Output = Vec<u32>;
 
@@ -102,7 +107,7 @@ mod day04 {
 
     fn convert_to_shipping_barcode(input: &[&str]) -> Result<Vec<ShippingBarCode>> {
         input
-            .into_iter()
+            .iter()
             .map(|line| {
                 line.chars()
                     .map(|c| ShippingBarCodeColor::try_from(&c))
@@ -120,6 +125,7 @@ mod day04 {
             convert_to_shipping_barcode(&strs)
         }
 
+        #[cfg(test)]
         fn parse_str(input: &str) -> Result<Self::Output> {
             let lines = input.split_whitespace().collect::<Vec<&str>>();
             convert_to_shipping_barcode(&lines)
@@ -135,6 +141,7 @@ pub fn parse_puzzle_input<M: Parser>(path: &str, _: M) -> Result<M::Output> {
     M::parse(file_path)
 }
 
+#[cfg(feature = "day01")]
 fn parse_to_vec_u32(input: &str) -> Result<Vec<u32>> {
     let mut result = Vec::new();
     let lines = input.split_whitespace().collect::<Vec<&str>>();

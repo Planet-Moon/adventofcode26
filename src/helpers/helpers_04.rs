@@ -1,4 +1,4 @@
-use std::{cmp::Reverse, collections::HashMap, num};
+use std::{cmp::Reverse, collections::HashMap};
 
 use anyhow::{Result, anyhow};
 use itertools::Itertools;
@@ -50,9 +50,9 @@ fn find_occurences(
     refernce: &[ShippingBarCodeColor],
     searched: &[ShippingBarCodeColor],
 ) -> Result<Vec<usize>> {
-    if searched.len() == 0 {
+    if searched.is_empty() {
         return Err(anyhow!("Empty search slice"));
-    } else if refernce.len() == 0 {
+    } else if refernce.is_empty() {
         return Err(anyhow!("Empty reference slice"));
     } else if searched.len() > refernce.len() {
         return Err(anyhow!(
@@ -106,9 +106,14 @@ fn find_patterns(input: &[ShippingBarCodeColor]) -> HashMap<ShippingBarCode, usi
             }
             // now there should be no questionmarks left and instead all permutations in variariants
             // println!("Variants {variants:?}");
-            for variant in variants.iter().filter(|code| code.len() > 0) {
-                assert!(variant.iter().find(|&e| *e == ShippingBarCodeColor::Any) == None);
-                let occuring_idx = find_occurences(input, &variant).expect("Sould've found one...");
+            for variant in variants.iter().filter(|code| !code.is_empty()) {
+                assert!(
+                    variant
+                        .iter()
+                        .find(|&e| *e == ShippingBarCodeColor::Any)
+                        .is_none()
+                );
+                let occuring_idx = find_occurences(input, variant).expect("Sould've found one...");
                 if result.contains_key(variant) {
                     *result.get_mut(variant).unwrap() += occuring_idx.len();
                 } else {
@@ -147,8 +152,8 @@ fn check_printable(
 #[derive(Debug)]
 struct Instruction {
     code: ShippingBarCode,
-    frequency: usize,
-    print_cycles: usize,
+    _frequency: usize,
+    _print_cycles: usize,
 }
 
 #[derive(Debug)]
@@ -179,22 +184,22 @@ pub(crate) fn calculate_min_instruction(input: &ShippingBarCode) -> Result<Shipp
         .filter(|(_, number_of_print_cycles)| number_of_print_cycles.is_some())
         .map(|(unchecked_instruction, print_cycles)| Instruction {
             code: unchecked_instruction.code,
-            frequency: unchecked_instruction.frequency,
-            print_cycles: print_cycles.unwrap(),
+            _frequency: unchecked_instruction.frequency,
+            _print_cycles: print_cycles.unwrap(),
         })
         .sorted_by_key(|Instruction { code, .. }| code.len())
         .collect::<Vec<_>>();
     {
-        let length = if instructions_ranked.len() > 5 {
+        let _length = if instructions_ranked.len() > 5 {
             5
         } else {
             instructions_ranked.len()
         };
-        // println!("Patterns ranked: {:?}", &instructions_ranked[0..length]);
+        // println!("Patterns ranked: {:?}", &instructions_ranked[0.._length]);
     }
-    if instructions_ranked.len() == 0 {
+    if instructions_ranked.is_empty() {
         // eprintln!("Could not find pattern for {:?}", input);
-        return Err(anyhow!("Couldn't find instruction"));
+        Err(anyhow!("Couldn't find instruction"))
     } else {
         Ok(instructions_ranked.first().unwrap().code.clone())
     }
