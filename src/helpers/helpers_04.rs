@@ -11,19 +11,6 @@ pub(crate) enum ShippingBarCodeColor {
     Any,
 }
 
-impl ShippingBarCodeColor {
-    fn specifics() -> [ShippingBarCodeColor; 6] {
-        [
-            Self::Red,
-            Self::Orange,
-            Self::Yellow,
-            Self::Green,
-            Self::Blue,
-            Self::Violet,
-        ]
-    }
-}
-
 impl TryFrom<&char> for ShippingBarCodeColor {
     type Error = anyhow::Error;
 
@@ -49,7 +36,7 @@ fn check_printable(
 ) -> Option<usize> {
     let barcode_len = damaged_barcode_reference.len();
     let inst_len = instruction.len();
-    let number_of_cycles = (barcode_len + inst_len - 1) / inst_len;
+    let number_of_cycles = barcode_len.div_ceil(inst_len);
 
     for (i, &ref_color) in damaged_barcode_reference.iter().enumerate() {
         if ref_color == ShippingBarCodeColor::Any {
