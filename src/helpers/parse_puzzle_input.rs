@@ -1,35 +1,58 @@
 use anyhow::{Result, anyhow};
 use std::{
     fs::File,
-    io::{BufReader, Read},
+    io::{BufRead, BufReader},
     path::Path,
 };
-
-use crate::helpers::helpers_03::Tree;
 
 pub(crate) trait Parser {
     type Output;
 
     fn parse(path: &Path) -> Result<Self::Output>;
+    #[cfg(test)]
     fn parse_str(input: &str) -> Result<Self::Output>;
 }
 
 pub(crate) mod parse_mode {
+    #[cfg(feature = "day01")]
     pub struct VectorU32;
     #[cfg(feature = "day02")]
     pub struct String;
     #[cfg(feature = "day03")]
     pub struct TreeList;
+    #[cfg(feature = "day04")]
+    pub struct ShippingBarCode;
+    #[cfg(feature = "day04")]
+    pub struct MultiLineBarCode;
 }
 
+fn path_to_string(path: &Path) -> Result<String> {
+    let file = File::open(path)?;
+    let mut reader = BufReader::new(file);
+    let mut buf = String::new();
+    use std::io::Read;
+    let _ = reader.read_to_string(&mut buf)?;
+    Ok(buf)
+}
+
+fn path_to_string_vec(path: &Path) -> Result<Vec<String>> {
+    let file = File::open(path)?;
+    let reader = BufReader::new(file);
+    reader
+        .lines()
+        .map(|line| match line {
+            Ok(line) => Ok(line),
+            Err(e) => Err(anyhow!("{e}")),
+        })
+        .collect::<Result<Vec<String>>>()
+}
+
+#[cfg(feature = "day01")]
 impl Parser for parse_mode::VectorU32 {
     type Output = Vec<u32>;
 
     fn parse(path: &Path) -> Result<Self::Output> {
-        let file = File::open(path)?;
-        let mut reader = BufReader::new(file);
-        let mut buf = String::new();
-        let _ = reader.read_to_string(&mut buf)?;
+        let buf = path_to_string(path)?;
         Self::parse_str(&buf)
     }
 
@@ -38,15 +61,12 @@ impl Parser for parse_mode::VectorU32 {
     }
 }
 
+#[cfg(feature = "day02")]
 impl Parser for parse_mode::String {
     type Output = String;
 
     fn parse(path: &Path) -> Result<Self::Output> {
-        let file = File::open(path)?;
-        let mut reader = BufReader::new(file);
-        let mut buf = String::new();
-        let _ = reader.read_to_string(&mut buf)?;
-        Ok(buf)
+        path_to_string(path)
     }
 
     fn parse_str(input: &str) -> Result<Self::Output> {
@@ -54,27 +74,83 @@ impl Parser for parse_mode::String {
     }
 }
 
-impl Parser for parse_mode::TreeList {
-    type Output = crate::helpers::helpers_03::TreeList;
+#[cfg(feature = "day03")]
+mod day03 {
+    use super::*;
+    use crate::helpers::helpers_03::Tree;
 
-    fn parse(path: &Path) -> Result<Self::Output> {
-        let file = File::open(path)?;
-        let mut reader = BufReader::new(file);
-        let mut buf = String::new();
-        let _ = reader.read_to_string(&mut buf)?;
-        Self::parse_str(&buf)
+    impl Parser for parse_mode::TreeList {
+        type Output = crate::helpers::helpers_03::TreeList;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let buf = path_to_string(path)?;
+            Self::parse_str(&buf)
+        }
+
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            let mut result = Vec::new();
+            let lines = input.split_whitespace().collect::<Vec<&str>>();
+            for (idx, line) in lines.into_iter().enumerate() {
+                line.chars()
+                    .enumerate()
+                    .filter_map(|(i, c)| if c == '#' { Some(i) } else { None })
+                    .for_each(|e| result.push(Tree { x: e, y: idx }));
+            }
+            Ok(result)
+        }
+    }
+}
+
+#[cfg(feature = "day04")]
+mod day04 {
+    use itertools::Itertools;
+
+    use super::*;
+    use crate::helpers::helpers_04::{ShippingBarCode, ShippingBarCodeColor};
+
+    fn convert_to_shipping_barcode(input: &[&str]) -> Result<Vec<ShippingBarCode>> {
+        input
+            .iter()
+            .map(|&line| convert_str_to_shipping_barcode(line))
+            .collect::<Result<Vec<Vec<_>>>>()
     }
 
-    fn parse_str(input: &str) -> Result<Self::Output> {
-        let mut result = Vec::new();
-        let lines = input.split_whitespace().collect::<Vec<&str>>();
-        for (idx, line) in lines.into_iter().enumerate() {
-            line.chars()
-                .enumerate()
-                .filter_map(|(i, c)| if c == '#' { Some(i) } else { None })
-                .for_each(|e| result.push(Tree { x: e, y: idx }));
+    fn convert_str_to_shipping_barcode(input: &str) -> Result<ShippingBarCode> {
+        input
+            .chars()
+            .map(|c| ShippingBarCodeColor::try_from(&c))
+            .collect::<Result<Vec<_>>>()
+    }
+
+    impl Parser for parse_mode::ShippingBarCode {
+        type Output = Vec<crate::helpers::helpers_04::ShippingBarCode>;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let lines = path_to_string_vec(path)?;
+            let strs = lines.iter().map(|f| f.as_str()).collect::<Vec<_>>();
+            convert_to_shipping_barcode(&strs)
         }
-        Ok(result)
+
+        #[cfg(test)]
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            let lines = input.split_whitespace().collect::<Vec<&str>>();
+            convert_to_shipping_barcode(&lines)
+        }
+    }
+
+    impl Parser for parse_mode::MultiLineBarCode {
+        type Output = crate::helpers::helpers_04::ShippingBarCode;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let lines = path_to_string(path)?;
+            let line = lines.split_whitespace().join("");
+            convert_str_to_shipping_barcode(line.as_str())
+        }
+
+        #[cfg(test)]
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            convert_str_to_shipping_barcode(input)
+        }
     }
 }
 
@@ -86,6 +162,7 @@ pub fn parse_puzzle_input<M: Parser>(path: &str, _: M) -> Result<M::Output> {
     M::parse(file_path)
 }
 
+#[cfg(feature = "day01")]
 fn parse_to_vec_u32(input: &str) -> Result<Vec<u32>> {
     let mut result = Vec::new();
     let lines = input.split_whitespace().collect::<Vec<&str>>();
@@ -99,6 +176,7 @@ fn parse_to_vec_u32(input: &str) -> Result<Vec<u32>> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "day01")]
     #[test]
     fn test_parse_to_vec_u32() {
         let path = "inputs/01.txt";
@@ -106,6 +184,7 @@ mod tests {
         println!("values: {:?}", r);
     }
 
+    #[cfg(feature = "day02")]
     #[test]
     fn test_parse_to_string() {
         let path = "inputs/02.txt";
@@ -113,6 +192,7 @@ mod tests {
         println!("values: {:?}", r);
     }
 
+    #[cfg(feature = "day03")]
     #[test]
     fn test_parse_to_treelist() {
         let path = "inputs/03.txt";
