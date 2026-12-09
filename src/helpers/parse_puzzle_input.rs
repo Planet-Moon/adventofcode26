@@ -24,6 +24,8 @@ pub(crate) mod parse_mode {
     pub struct ShippingBarCode;
     #[cfg(feature = "day04")]
     pub struct MultiLineBarCode;
+    #[cfg(feature = "day05")]
+    pub struct ButtonCode;
 }
 
 fn path_to_string(path: &Path) -> Result<String> {
@@ -150,6 +152,34 @@ mod day04 {
         #[cfg(test)]
         fn parse_str(input: &str) -> Result<Self::Output> {
             convert_str_to_shipping_barcode(input)
+        }
+    }
+}
+
+#[cfg(feature = "day05")]
+mod day05 {
+
+    use super::*;
+
+    fn convert_to_button_press(
+        inputs: &[&str],
+    ) -> Result<Vec<crate::helpers::helpers_05::ButtonPress>> {
+        inputs.iter().map(|&input| input.try_into()).collect()
+    }
+
+    impl Parser for parse_mode::ButtonCode {
+        type Output = Vec<crate::helpers::helpers_05::ButtonPress>;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let lines = path_to_string(path)?;
+            let lines = lines.split_whitespace().collect::<Vec<_>>();
+            convert_to_button_press(&lines)
+        }
+
+        #[cfg(test)]
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            let lines = input.split_whitespace().collect::<Vec<&str>>();
+            convert_to_button_press(&lines)
         }
     }
 }
