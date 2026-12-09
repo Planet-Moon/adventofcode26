@@ -92,15 +92,20 @@ impl TryFrom<&str> for ButtonPress {
     }
 }
 
-use itertools::Itertools;
-fn find_all_variants(input: &[ButtonPress]) -> Vec<Vec<&ButtonPress>> {
-    input.iter().permutations(3).collect()
+pub fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
+    itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), 3)).collect()
 }
 
 fn button_action(screen: &mut String, button: &ButtonPress) {
     let screen_number: i32 = screen.parse().unwrap();
     match button {
-        ButtonPress::Append(v) => screen.push_str(&v.to_string()),
+        ButtonPress::Append(v) => {
+            if screen == "0" {
+                *screen = v.to_string();
+            } else {
+                screen.push_str(&v.to_string())
+            }
+        }
         ButtonPress::Multiply(v) => {
             *screen = format!("{}", screen_number * (*v));
         }
@@ -114,13 +119,17 @@ fn button_action(screen: &mut String, button: &ButtonPress) {
             *screen = format!("{:o}", screen_number);
         }
         ButtonPress::Backspace => {
-            let _ = screen.split_off(1);
+            if screen.len() == 1 {
+                *screen = "0".to_string();
+            } else {
+                screen.pop();
+            }
         }
     }
     // println!("button: {button:?}, number: {screen_number}, screen: {screen}");
 }
 
-fn execute_button_actions(input: &[&ButtonPress]) -> String {
+pub fn execute_button_actions(input: &[&ButtonPress]) -> String {
     let mut screen = "0".to_string();
     for &button in input {
         button_action(&mut screen, button);
@@ -181,12 +190,11 @@ mod helpers_05_test {
         let buttons =
             <parse_puzzle_input::parse_mode::ButtonCode as Parser>::parse_str(INPUT).unwrap();
         println!("Buttons: {:?}", buttons);
-        let permutations = find_all_variants(&buttons);
+        let permutations = find_all_variants(&buttons, 3);
         println!("Permutations: {:?}", permutations);
         println!("Testing permutation: {:?}", permutations[0]);
         let number = execute_button_actions(&permutations[0]);
         println!("Number: {:?}", number);
-        todo!()
     }
 
     #[test]
@@ -199,8 +207,11 @@ mod helpers_05_test {
         let buttons = vec![ButtonPress::Append(9), ButtonPress::Divide(2)];
         let mut screen = "0".to_string();
         button_action(&mut screen, &buttons[0]);
-        assert_eq!("09", screen);
+        assert_eq!("9", screen);
         button_action(&mut screen, &buttons[1]);
         assert_eq!("4", screen);
     }
+
+    #[test]
+    fn find_all_var
 }
