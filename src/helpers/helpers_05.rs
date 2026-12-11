@@ -3,27 +3,35 @@ use std::sync::LazyLock;
 use anyhow::anyhow;
 use regex::Regex;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum ButtonPress {
-    Append(i32),
-    Multiply(i32),
-    Divide(i32),
-    Replace(i32, i32),
+    Append(i64),
+    Multiply(i64),
+    Divide(i64),
+    Replace(char, char),
     ToOctal,
     Backspace,
 }
 
 static OPERATION_REGEX: LazyLock<Vec<regex::Regex>> = LazyLock::new(|| {
     vec![
-        Regex::new(r"\[.{0,4}\]").unwrap(),     // common pattern
-        Regex::new(r"\[(\d)\]").unwrap(),       // digit
-        Regex::new(r"\[\*(\d)\]").unwrap(),     // muliply digit
-        Regex::new(r"\[\/(\d)\]").unwrap(),     // divide digit
+        Regex::new(r"\[.+\]").unwrap(),         // common pattern
+        Regex::new(r"\[(\d+)\]").unwrap(),      // digit
+        Regex::new(r"\[\*(\d+)\]").unwrap(),    // muliply digit
+        Regex::new(r"\[\/(\d+)\]").unwrap(),    // divide digit
         Regex::new(r"\[(\d)->(\d)\]").unwrap(), // replace digit with digit
         Regex::new(r"\[oct\]").unwrap(),        // convert to octal
         Regex::new(r"\[bksp\]").unwrap(),       // backspace
     ]
 });
+
+impl TryFrom<String> for ButtonPress {
+    type Error = anyhow::Error;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        ButtonPress::try_from(value.as_str())
+    }
+}
 
 impl TryFrom<&str> for ButtonPress {
     type Error = anyhow::Error;
@@ -93,11 +101,11 @@ impl TryFrom<&str> for ButtonPress {
 }
 
 pub fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
-    itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), 3)).collect()
+    itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), n)).collect()
 }
 
 fn button_action(screen: &mut String, button: &ButtonPress) {
-    let screen_number: i32 = screen.parse().unwrap();
+    let screen_number = screen.parse::<i64>().unwrap();
     match button {
         ButtonPress::Append(v) => {
             if screen == "0" {
@@ -203,6 +211,48 @@ mod helpers_05_test {
     }
 
     #[test]
+    fn btn_append() {
+        let instruction = "[1]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::Append(1));
+        let mut screen = "0".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "1");
+    }
+
+    #[test]
+    fn btn_multiply_zero() {
+        let instruction = "[*11]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::Multiply(11));
+        let mut screen = "0".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "0");
+    }
+
+    #[test]
+    fn btn_multiply() {
+        let instruction = "[*11]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::Multiply(11));
+        let mut screen = "123".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "1353"); // 11*123
+    }
+
+    #[test]
+    fn btn_divide() {
+        let instruction = "[/7]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::Divide(7));
+        let mut screen = "118".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "16");
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "2");
+    }
+
+    #[test]
     fn btn_div() {
         let buttons = vec![ButtonPress::Append(9), ButtonPress::Divide(2)];
         let mut screen = "0".to_string();
@@ -213,5 +263,59 @@ mod helpers_05_test {
     }
 
     #[test]
-    fn find_all_var
+    fn btn_replace() {
+        let instruction = "[1->8]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::Replace('1', '8'));
+        let mut screen = "101".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "808");
+    }
+
+    #[test]
+    fn btn_octal() {
+        let instruction = "[oct]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::ToOctal);
+        let mut screen = "123".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "173");
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "255");
+    }
+
+    #[test]
+    fn btn_backspace() {
+        let instruction = "[bksp]";
+        let button = instruction.try_into().unwrap();
+        assert_eq!(button, ButtonPress::Backspace);
+        let mut screen = "26".to_string();
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "2");
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "0");
+        button_action(&mut screen, &button);
+        assert_eq!(screen, "0");
+    }
+
+    #[test]
+    fn test_find_all_variants() {
+        let mut checklist = EXAMPLE_PERMUTATIONS
+            .iter()
+            .map(|(_, btns)| btns)
+            .collect::<Vec<_>>();
+        let buttons = INPUT
+            .split_whitespace()
+            .map(|f| f.try_into().unwrap())
+            .collect::<Vec<ButtonPress>>();
+        let btn_variants = find_all_variants(&buttons, 1);
+        for i in btn_variants {
+            let str = i
+                .iter()
+                .map(|&btn| -> String { btn.clone().try_into().unwrap() })
+                .collect::<Vec<String>>()
+                .join(" ");
+        }
+        assert!(checklist.is_empty());
+    }
 }
