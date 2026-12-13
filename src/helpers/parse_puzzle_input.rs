@@ -164,7 +164,10 @@ mod day05 {
     fn convert_to_button_press(
         inputs: &[&str],
     ) -> Result<Vec<crate::helpers::helpers_05::ButtonPress>> {
-        inputs.iter().map(|&input| input.try_into()).collect()
+        inputs
+            .iter()
+            .map(|&input| Ok(input.try_into().expect("Could not parse input")))
+            .collect()
     }
 
     impl Parser for parse_mode::ButtonCode {

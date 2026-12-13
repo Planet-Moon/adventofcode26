@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use anyhow::anyhow;
 use regex::Regex;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ButtonPress {
     Append(i64),
     Multiply(i64),
@@ -95,7 +95,7 @@ impl TryFrom<&str> for ButtonPress {
         } else if tests[6].is_some() {
             Ok(ButtonPress::Backspace)
         } else {
-            Err(anyhow!("How did I get here?"))
+            Err(anyhow!("How did I get here? Nothing matched"))
         }
     }
 }
@@ -137,9 +137,9 @@ fn button_action(screen: &mut String, button: &ButtonPress) {
     // println!("button: {button:?}, number: {screen_number}, screen: {screen}");
 }
 
-pub fn execute_button_actions(input: &[&ButtonPress]) -> String {
+pub fn execute_button_actions(input: &[ButtonPress]) -> String {
     let mut screen = "0".to_string();
-    for &button in input {
+    for button in input {
         button_action(&mut screen, button);
     }
     screen
@@ -184,8 +184,7 @@ mod helpers_05_test {
             let buttons =
                 <parse_puzzle_input::parse_mode::ButtonCode as Parser>::parse_str(instruction)
                     .unwrap();
-            let a = buttons.iter().map(|a| a).collect::<Vec<_>>();
-            let screen = execute_button_actions(&a);
+            let screen = execute_button_actions(&buttons);
             let v: i32 = screen.parse().unwrap();
             println!("Idx {idx}");
             println!("Inst: {instruction}, got {v}, expected {number}");
@@ -203,6 +202,66 @@ mod helpers_05_test {
         println!("Testing permutation: {:?}", permutations[0]);
         let number = execute_button_actions(&permutations[0]);
         println!("Number: {:?}", number);
+    }
+
+    #[test]
+    fn btn_append() {
+        let mut screen = &mut "0".to_string();
+        let action = "[3]";
+        let btn = action.try_into().unwrap();
+        button_action(&mut screen, &btn);
+        assert_eq!("3", screen);
+    }
+
+    #[test]
+    fn btn_multiply() {
+        let mut screen = &mut "123".to_string();
+        let action = "[*11]";
+        let btn = action.try_into().unwrap();
+        button_action(&mut screen, &btn);
+        assert_eq!("1353", screen);
+    }
+
+    #[test]
+    fn btn_divide() {
+        let mut screen = &mut "118".to_string();
+        let action = "[/7]";
+        let btn = action.try_into().unwrap();
+        button_action(&mut screen, &btn);
+        assert_eq!("2", screen);
+    }
+
+    #[test]
+    fn btn_replace() {
+        let mut screen = &mut "808".to_string();
+        let action = "[8->1]";
+        let btn = action.try_into().unwrap();
+        button_action(&mut screen, &btn);
+        assert_eq!("101", screen);
+    }
+
+    #[test]
+    fn btn_octal() {
+        let mut screen = &mut "123".to_string();
+        let action = "[oct]";
+        let btn = action.try_into().unwrap();
+        button_action(&mut screen, &btn);
+        assert_eq!("173", screen);
+        button_action(&mut screen, &btn);
+        assert_eq!("255", screen);
+    }
+
+    #[test]
+    fn btn_backspace() {
+        let mut screen = &mut "26".to_string();
+        let action = "[bksp]";
+        let btn = action.try_into().unwrap();
+        button_action(&mut screen, &btn);
+        assert_eq!("2", screen);
+        button_action(&mut screen, &btn);
+        assert_eq!("0", screen);
+        button_action(&mut screen, &btn);
+        assert_eq!("0", screen);
     }
 
     #[test]
@@ -317,5 +376,13 @@ mod helpers_05_test {
                 .join(" ");
         }
         assert!(checklist.is_empty());
+    }
+
+    fn find_all_var_carthesian() {
+        let input = vec!["a", "b", "c", "d"];
+        let variants =
+            itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), 3))
+                .collect::<Vec<_>>();
+        println!("variants {variants:?}");
     }
 }

@@ -2,6 +2,7 @@ use crate::helpers::{
     helpers_05::{execute_button_actions, find_all_variants},
     parse_puzzle_input::{parse_mode, parse_puzzle_input},
 };
+use std::collections::HashSet;
 
 const INPUT: &'static str = "inputs/05.txt";
 
@@ -9,24 +10,19 @@ pub fn day_05_1() {
     let path = INPUT;
     let buttons =
         parse_puzzle_input(path, parse_mode::ButtonCode).expect("Could not parse button codes");
-    let permutations = find_all_variants(&buttons, 3);
 
-    let mut numbers: Vec<i32> = vec![];
-    for (idx, i) in permutations.iter().enumerate() {
-        let screen = execute_button_actions(i);
-
-        match screen.parse() {
-            Ok(v) => numbers.push(v),
-            Err(e) => println!("Help me in idx {idx}! {e}"),
+    let mut total_sum: i64 = 0;
+    // The puzzle asks for sequences of 1, 2, and 3 buttons
+    for n in 1..=3 {
+        let permutations = find_all_variants(&buttons, n);
+        for i in permutations {
+            let screen = execute_button_actions(&i);
+            let v = screen.parse::<i64>().unwrap();
+            total_sum += v;
         }
     }
-    let number: i32 = numbers.iter().sum();
 
-    // let number = permutations
-    //     .iter()
-    //     .map(|b| execute_button_actions(b).parse::<i32>().unwrap())
-    //     .sum::<i32>();
-    println!("Number: {:?}", number);
+    println!("Number: {:?}", total_sum);
 }
 
 pub fn day_05_2() {
