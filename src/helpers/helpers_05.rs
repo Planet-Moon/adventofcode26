@@ -1,7 +1,12 @@
-use std::{fmt::format, sync::LazyLock};
+use std::{
+    fmt::{Debug, format},
+    sync::LazyLock,
+};
 
 use anyhow::anyhow;
 use regex::Regex;
+
+use crate::helpers::parse_puzzle_input::parse_mode::ButtonCode;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ButtonPress {
@@ -112,6 +117,18 @@ pub fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
     itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), n)).collect()
 }
 
+/// Inputs should start with an append. Anything else looks to be disregarded by the puzzle.
+pub(crate) fn check_if_btn_sequence_allowed(buttons: &Vec<&ButtonPress>) -> bool {
+    if let Some(b) = buttons.first() {
+        match b {
+            ButtonPress::Append(_) => true,
+            _ => false,
+        }
+    } else {
+        false
+    }
+}
+
 fn button_action(screen: &mut String, button: &ButtonPress) {
     let screen_number = screen.parse::<i64>().unwrap();
     match button {
@@ -155,6 +172,11 @@ pub fn execute_button_actions(input: &[ButtonPress]) -> String {
 
 #[cfg(test)]
 mod helpers_05_test {
+
+    use std::{
+        collections::{HashMap, HashSet},
+        num,
+    };
 
     use crate::helpers::parse_puzzle_input::{self, Parser};
 
@@ -318,10 +340,11 @@ mod helpers_05_test {
 
     #[test]
     fn test_find_all_variants() {
-        let mut checklist = EXAMPLE_PERMUTATIONS
-            .iter()
-            .map(|(_, btns)| btns)
-            .collect::<Vec<_>>();
+        let mut hashmap = HashMap::new();
+        for (number, btn_string) in EXAMPLE_PERMUTATIONS {
+            hashmap.insert(btn_string, number);
+        }
+
         let buttons = INPUT
             .split_whitespace()
             .map(|f| f.try_into().unwrap())
@@ -333,17 +356,36 @@ mod helpers_05_test {
         ]
         .into_iter()
         .flatten()
+        .filter(check_if_btn_sequence_allowed)
         .collect::<Vec<_>>();
-        for i in btn_variants {
-            let btn_string = i
+        let mut distinct_numbers = HashSet::new();
+        let mut sum = 0;
+        for btn_sequence in btn_variants.into_iter() {
+            let btn_sequence = btn_sequence
+                .into_iter()
+                .map(|button| button.clone())
+                .collect::<Vec<_>>();
+            let btn_seq_string = btn_sequence
                 .iter()
-                .map(|&btn| btn.into())
+                .map(|btn| btn.into())
                 .collect::<Vec<String>>()
                 .join(" ");
-            println!("{btn_string}");
-            let screen = execute_button_actions(i.as_slice());
+            println!("{btn_seq_string}");
+            if let Some(_) = hashmap.remove(btn_seq_string.as_str()) {
+                println!("Found");
+            }
+            let screen = execute_button_actions(&buttons);
+            println!("{screen}");
+            let number = screen.parse::<i32>().unwrap();
+            if distinct_numbers.get(&number).is_none() {
+                distinct_numbers.insert(number);
+                sum += number;
+            }
         }
-        assert!(checklist.is_empty());
+        assert!(hashmap.is_empty());
+        println!("Remaining: {:?}", hashmap);
+        assert_eq!(4268, sum);
+        println!("Expected 4268, got {sum}");
     }
 
     fn find_all_var_carthesian() {
