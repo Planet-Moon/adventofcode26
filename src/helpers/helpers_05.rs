@@ -1,6 +1,6 @@
 use std::{collections::HashSet, fmt::Debug, sync::LazyLock};
 
-use anyhow::anyhow;
+use anyhow::{Result, anyhow};
 use regex::Regex;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -108,7 +108,7 @@ impl From<&ButtonPress> for String {
     }
 }
 
-pub fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
+fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
     itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), n)).collect()
 }
 
@@ -145,7 +145,7 @@ fn button_action(screen: &mut String, button: &ButtonPress) {
     // println!("button: {button:?}, pre: {screen_number}, post: {screen}");
 }
 
-pub fn execute_button_actions(input: &[ButtonPress]) -> String {
+fn execute_button_actions(input: &[ButtonPress]) -> String {
     let mut screen = "0".to_string();
     for button in input {
         button_action(&mut screen, button);
@@ -166,6 +166,77 @@ pub fn find_unique_numbers_for_buttons(input: &[ButtonPress]) -> HashSet<i64> {
     values.for_each(|value| {
         let _ = result.insert(value);
     });
+    result
+}
+
+fn execute_buttons_actions_bound(input: &[ButtonPress], n_digits: usize) -> String {
+    let mut screen = "0".to_string();
+    for btn in input {
+        let old = screen.clone();
+        button_action(&mut screen, btn);
+        if screen.len() > n_digits {
+            screen = old;
+        }
+    }
+    screen
+}
+
+pub fn find_unique_numbers_for_buttons_bound(
+    input: &[ButtonPress],
+    n_digits: usize,
+) -> HashSet<i64> {
+    let mut result = HashSet::new();
+    let variants = (1..=input.len())
+        .map(|n| find_all_variants(input, n))
+        .flatten();
+    println!(
+        "n variants: {:?}",
+        variants.clone().collect::<Vec<_>>().len()
+    );
+    let values = variants.map(|btn_sequence| {
+        let tmp = btn_sequence
+            .iter()
+            .map(|&btn| btn.clone())
+            .collect::<Vec<_>>();
+        execute_buttons_actions_bound(&tmp, n_digits)
+            .parse::<i64>()
+            .unwrap()
+    });
+    values.for_each(|value| {
+        let _ = result.insert(value);
+    });
+    result
+}
+
+pub fn calculate_number_tree(
+    start_screen: Option<String>,
+    button_options: &[ButtonPress],
+) -> HashSet<i64> {
+    let screen = start_screen.unwrap_or_default();
+
+    let graph = directed::Graph::new();
+
+    todo!()
+}
+
+fn walk_tree_recursive(
+    screen: &String,
+    btn_opts: &[ButtonPress],
+    used_btns: Vec<ButtonPress>,
+) -> Vec<Option<String>> {
+    let mut result = Vec::new();
+    result.reserve_exact(btn_opts.len());
+    for (idx, b) in btn_opts.iter().enumerate() {
+        let mut string = screen.clone();
+        button_action(&mut string, b);
+        if string.len() > 1 {
+            result[idx] = None;
+        } else {
+            let mut used_buttons = used_btns.clone();
+            used_buttons.push(b.clone());
+            result[idx] = walk_tree_recursive(&string, btn_opts, used_buttons);
+        }
+    }
     result
 }
 
@@ -390,6 +461,32 @@ mod helpers_05_test {
             .collect::<Vec<ButtonPress>>();
         let a = find_unique_numbers_for_buttons(&buttons);
         assert_eq!(a.iter().sum::<i64>(), 4268);
+    }
+
+    #[test]
+    fn test_bounded_0() {
+        let btns = [
+            ButtonPress::Append(4),
+            ButtonPress::Append(0),
+            ButtonPress::Append(9),
+            ButtonPress::Append(6),
+            ButtonPress::Multiply(2),
+            ButtonPress::Multiply(2),
+        ];
+        assert_eq!(execute_buttons_actions_bound(&btns[0..=3], 4), "4096");
+        assert_eq!(execute_buttons_actions_bound(&btns[0..=4], 4), "8192");
+        assert_eq!(execute_buttons_actions_bound(&btns[0..=5], 4), "8192");
+    }
+
+    #[test]
+    fn test_bounded_1() {
+        let buttons = INPUT
+            .split_whitespace()
+            .map(|f| f.try_into().unwrap())
+            .collect::<Vec<ButtonPress>>();
+        let a = find_unique_numbers_for_buttons_bound(&buttons, 4);
+        println!("a: {a:?}");
+        assert_eq!(a.iter().sum::<i64>(), 35332647);
     }
 
     #[test]
