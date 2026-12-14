@@ -1,12 +1,7 @@
-use std::{
-    fmt::{Debug, format},
-    sync::LazyLock,
-};
+use std::{collections::HashSet, fmt::Debug, sync::LazyLock};
 
 use anyhow::anyhow;
 use regex::Regex;
-
-use crate::helpers::parse_puzzle_input::parse_mode::ButtonCode;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ButtonPress {
@@ -117,18 +112,6 @@ pub fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
     itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), n)).collect()
 }
 
-/// Inputs should start with an append. Anything else looks to be disregarded by the puzzle.
-pub(crate) fn check_if_btn_sequence_allowed(buttons: &Vec<&ButtonPress>) -> bool {
-    if let Some(b) = buttons.first() {
-        match b {
-            ButtonPress::Append(_) => true,
-            _ => false,
-        }
-    } else {
-        false
-    }
-}
-
 fn button_action(screen: &mut String, button: &ButtonPress) {
     let screen_number = screen.parse::<i64>().unwrap();
     match button {
@@ -159,7 +142,7 @@ fn button_action(screen: &mut String, button: &ButtonPress) {
             }
         }
     }
-    // println!("button: {button:?}, number: {screen_number}, screen: {screen}");
+    // println!("button: {button:?}, pre: {screen_number}, post: {screen}");
 }
 
 pub fn execute_button_actions(input: &[ButtonPress]) -> String {
@@ -170,13 +153,26 @@ pub fn execute_button_actions(input: &[ButtonPress]) -> String {
     screen
 }
 
+pub fn find_unique_numbers_for_buttons(input: &[ButtonPress]) -> HashSet<i64> {
+    let mut result = HashSet::new();
+    let variants = (1..=3).map(|n| find_all_variants(input, n)).flatten();
+    let values = variants.map(|btn_sequence| {
+        let tmp = btn_sequence
+            .iter()
+            .map(|&btn| btn.clone())
+            .collect::<Vec<_>>();
+        execute_button_actions(&tmp).parse::<i64>().unwrap()
+    });
+    values.for_each(|value| {
+        let _ = result.insert(value);
+    });
+    result
+}
+
 #[cfg(test)]
 mod helpers_05_test {
 
-    use std::{
-        collections::{HashMap, HashSet},
-        num,
-    };
+    use std::collections::{HashMap, HashSet};
 
     use crate::helpers::parse_puzzle_input::{self, Parser};
 
@@ -356,10 +352,9 @@ mod helpers_05_test {
         ]
         .into_iter()
         .flatten()
-        .filter(check_if_btn_sequence_allowed)
         .collect::<Vec<_>>();
+        println!("Btn variants: {btn_variants:?}");
         let mut distinct_numbers = HashSet::new();
-        let mut sum = 0;
         for btn_sequence in btn_variants.into_iter() {
             let btn_sequence = btn_sequence
                 .into_iter()
@@ -374,20 +369,30 @@ mod helpers_05_test {
             if let Some(_) = hashmap.remove(btn_seq_string.as_str()) {
                 println!("Found");
             }
-            let screen = execute_button_actions(&buttons);
+            let screen = execute_button_actions(&btn_sequence);
             println!("{screen}");
-            let number = screen.parse::<i32>().unwrap();
-            if distinct_numbers.get(&number).is_none() {
-                distinct_numbers.insert(number);
-                sum += number;
-            }
+            let number = screen.parse::<i64>().unwrap();
+            distinct_numbers.insert(number);
         }
         assert!(hashmap.is_empty());
         println!("Remaining: {:?}", hashmap);
-        assert_eq!(4268, sum);
+        println!("Distinct numbers: {distinct_numbers:?}");
+        let sum: i64 = distinct_numbers.iter().sum();
         println!("Expected 4268, got {sum}");
+        assert_eq!(4268, sum);
     }
 
+    #[test]
+    fn test_find_all_variants_2() {
+        let buttons = INPUT
+            .split_whitespace()
+            .map(|f| f.try_into().unwrap())
+            .collect::<Vec<ButtonPress>>();
+        let a = find_unique_numbers_for_buttons(&buttons);
+        assert_eq!(a.iter().sum::<i64>(), 4268);
+    }
+
+    #[test]
     fn find_all_var_carthesian() {
         let input = vec!["a", "b", "c", "d"];
         let variants =
