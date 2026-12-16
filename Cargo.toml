@@ -9,10 +9,11 @@ day01 = []
 day02 = ["day01"]
 day03 = ["dep:itertools"]
 day04 = ["dep:itertools"]
-day05 = ["dep:itertools","dep:regex","dep:directed"]
+day05 = ["dep:itertools","dep:regex","dep:directed", "dep:uuid"]
 
 [dependencies]
 anyhow = "1.0.105"
 directed = { version = "0.4.0", optional = true }
 itertools = { version = "0.15.0", optional = true }
 regex = { version = "1.13.2", optional = true }
+uuid = { version = "1.29.3", optional = true, features = ["v4"] }
