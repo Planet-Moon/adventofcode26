@@ -234,7 +234,7 @@ fn walk_tree_recursive(
         } else {
             let mut used_buttons = used_btns.clone();
             used_buttons.push(b.clone());
-            result[idx] = walk_tree_recursive(&string, btn_opts, used_buttons);
+            // result[idx] = walk_tree_recursive(&string, btn_opts, used_buttons);
         }
     }
     result
