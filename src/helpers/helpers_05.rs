@@ -3,7 +3,9 @@ use std::{collections::HashSet, fmt::Debug, sync::LazyLock};
 use anyhow::{Result, anyhow};
 use regex::Regex;
 
-#[derive(Debug, Clone, PartialEq)]
+use crate::helpers::tree::{NodeId, Tree};
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ButtonPress {
     Append(i64),
     Multiply(i64),
@@ -208,34 +210,23 @@ pub fn find_unique_numbers_for_buttons_bound(
     result
 }
 
-pub fn calculate_number_tree(
-    start_screen: Option<String>,
-    button_options: &[ButtonPress],
+fn walk_tree<TN, TE>(
+    tree: &mut Tree<TN, TE>,
+    current_node: NodeId,
+    buttons: &Vec<ButtonPress>,
 ) -> HashSet<i64> {
-    let screen = start_screen.unwrap_or_default();
-
-    let graph = directed::Graph::new();
-
     todo!()
 }
 
-fn walk_tree_recursive(
-    screen: &String,
-    btn_opts: &[ButtonPress],
-    used_btns: Vec<ButtonPress>,
-) -> Vec<Option<String>> {
-    let mut result = Vec::new();
-    result.reserve_exact(btn_opts.len());
-    for (idx, b) in btn_opts.iter().enumerate() {
-        let mut string = screen.clone();
-        button_action(&mut string, b);
-        if string.len() > 1 {
-            result[idx] = None;
-        } else {
-            let mut used_buttons = used_btns.clone();
-            used_buttons.push(b.clone());
-            // result[idx] = walk_tree_recursive(&string, btn_opts, used_buttons);
-        }
+pub fn walk_button_combinations(buttons: Vec<ButtonPress>) -> HashSet<i64> {
+    let mut result = HashSet::new();
+    let mut tree = Tree::new(format!("0")); // tree nodes are screen, edges are buttons
+    for button in &buttons {
+        let mut screen = tree.get_root().data().to_string();
+        button_action(&mut screen, &button);
+        let node_id = tree.add_node(tree.get_root().id(), screen, button).unwrap();
+        let node_set = walk_tree(&mut tree, node_id, &buttons);
+        result.extend(node_set);
     }
     result
 }
@@ -496,5 +487,21 @@ mod helpers_05_test {
             itertools::Itertools::multi_cartesian_product(itertools::repeat_n(input.iter(), 3))
                 .collect::<Vec<_>>();
         println!("variants {variants:?}");
+    }
+}
+
+#[cfg(test)]
+mod helpers_05_2_test {
+    use super::*;
+
+    #[test]
+    fn test_walk_button_combinations() {
+        let buttons = vec![
+            ButtonPress::Append(1),
+            ButtonPress::Multiply(4),
+            ButtonPress::Divide(4),
+        ];
+        let numbers = walk_button_combinations(buttons);
+        println!("numbers: {:?}", numbers);
     }
 }
