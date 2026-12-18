@@ -1,15 +1,16 @@
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use itertools::Itertools;
 use std::{
     cmp::Eq,
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     fmt::{Debug, Display},
     hash::Hash,
+    ops::Deref,
 };
 
 pub(crate) type NodeId = uuid::Uuid;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Node<T> {
     id: NodeId,
     data: T,
@@ -36,7 +37,7 @@ impl<T> Node<T> {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub(crate) struct Edge<T> {
     connection: EdgeConnection,
     data: T,
@@ -74,11 +75,17 @@ struct EdgeConnection {
     child_node: NodeId,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Tree<TN, TE> {
     root_node: NodeId,
     nodes: HashMap<uuid::Uuid, Node<TN>>,
     edges: HashMap<EdgeConnection, Edge<TE>>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum GetParentNodeError {
+    NodeNotFound,
+    IsRoot,
 }
 
 impl<TN, TE> Tree<TN, TE> {
@@ -89,7 +96,7 @@ impl<TN, TE> Tree<TN, TE> {
         nodes.insert(root_node_id.clone(), root_node);
         Self {
             root_node: root_node_id,
-            nodes: HashMap::new(),
+            nodes: nodes,
             edges: HashMap::new(),
         }
     }
@@ -126,17 +133,23 @@ impl<TN, TE> Tree<TN, TE> {
             .is_some()
     }
 
-    pub(crate) fn get_parent(&self, node: NodeId) -> Option<NodeId> {
+    pub(crate) fn get_parent(
+        &self,
+        node: NodeId,
+    ) -> std::result::Result<NodeId, GetParentNodeError> {
         if node == self.root_node {
-            None
+            Err(GetParentNodeError::IsRoot)
         } else {
-            self.edges.keys().find_map(|connection| {
-                if connection.child_node == node {
-                    Some(connection.parent_node)
-                } else {
-                    None
-                }
-            })
+            self.edges
+                .keys()
+                .find_map(|connection| {
+                    if connection.child_node == node {
+                        Some(connection.parent_node)
+                    } else {
+                        None
+                    }
+                })
+                .ok_or(GetParentNodeError::NodeNotFound)
         }
     }
 }
@@ -169,19 +182,40 @@ where
         })
     }
 
-    pub(crate) fn get_edges_from_root(&self, node: NodeId) -> Option<Vec<&Edge<TE>>> {
-        if let Some(parent) = self.get_parent(node) {
-            if parent == self.root_node {
-                Some(vec![self.get_edge(parent, node).unwrap()])
-            } else if let Some(mut parent_root_edges) = self.get_edges_from_root(parent) {
-                parent_root_edges.push(self.get_edge(parent, node).unwrap());
-                Some(parent_root_edges)
-            } else {
-                None
-            }
-        } else {
-            None
+    pub(crate) fn get_edges_from_root(
+        &self,
+        node: NodeId,
+    ) -> Result<Vec<&Edge<TE>>, GetParentNodeError> {
+        let mut edges = vec![];
+        let mut current_node = node;
+
+        while current_node != self.root_node {
+            let parent_node = self.get_parent(current_node)?;
+            edges.push(self.get_edge(parent_node, current_node).unwrap());
+            current_node = parent_node;
         }
+        Ok(edges.into_iter().rev().collect_vec())
+    }
+}
+impl<TN, TE> Tree<TN, TE>
+where
+    TN: Debug,
+    TE: Debug,
+{
+    pub(crate) fn find_longest_branch(&self) -> usize {
+        let mut max_depth = 0;
+        let mut stack = vec![(self.root_node, 0)];
+
+        while let Some((node, depth)) = stack.pop() {
+            if self.has_children(node) {
+                for child in self.get_children(node) {
+                    stack.push((child, depth + 1));
+                }
+            } else {
+                max_depth = max_depth.max(depth);
+            }
+        }
+        max_depth
     }
 }
 
@@ -200,7 +234,7 @@ where
         .join("\n");
     let current_node = tree.get_node(node).unwrap();
     let edge_str = {
-        if let Some(parent) = tree.get_parent(node) {
+        if let Ok(parent) = tree.get_parent(node) {
             let edge_to_parent = tree.get_edge(parent, node).unwrap();
             format!("{:?} -> ", edge_to_parent)
         } else {
@@ -286,28 +320,21 @@ mod tree_test {
         println!("Tree: {}", tree);
         assert_eq!(tree.get_parent(test1).unwrap(), tree.get_root().id());
         assert_eq!(tree.get_parent(test2).unwrap(), tree.get_root().id());
-        assert_eq!(tree.get_parent(test11).unwrap(), tree.get_root().id());
+        assert_eq!(tree.get_parent(test11).unwrap(), test1);
+        assert_eq!(tree.get_parent(test111).unwrap(), test11);
         let root_children = tree.get_children(tree.get_root().id());
         assert!(root_children.contains(&test1));
         assert!(root_children.contains(&test2));
         let test1_children = tree.get_children(test1);
         assert!(test1_children.contains(&test11));
-        assert!(
-            tree.add_node(
-                tree.get_root().id(),
-                Data {
-                    name: "fail2",
-                    value: 3
-                },
-                ()
-            )
-            .is_err()
-        );
 
         let edges_from_root_to_test111 = tree.get_edges_from_root(test111);
-        assert!(edges_from_root_to_test111.is_some());
+        println!(
+            "Edges from root to test111: {:?}",
+            edges_from_root_to_test111
+        );
+        assert!(edges_from_root_to_test111.is_ok());
         let edges_from_root_to_test111 = edges_from_root_to_test111.unwrap();
-        println!("{:?}", edges_from_root_to_test111);
         assert_eq!(edges_from_root_to_test111.len(), 3);
         assert_eq!(
             edges_from_root_to_test111,
@@ -317,6 +344,8 @@ mod tree_test {
                 tree.get_edge(test11, test111).unwrap()
             ]
         );
+
+        assert_eq!(tree.find_longest_branch(), 3);
         // assert!(false);
     }
 }

@@ -1,4 +1,10 @@
-use std::{collections::HashSet, fmt::Debug, sync::LazyLock};
+use std::{
+    collections::{BTreeSet, HashSet},
+    fmt::Debug,
+    io::SeekFrom::Current,
+    result,
+    sync::LazyLock,
+};
 
 use anyhow::{Result, anyhow};
 use regex::Regex;
@@ -115,7 +121,12 @@ fn find_all_variants<T>(input: &[T], n: usize) -> Vec<Vec<&T>> {
 }
 
 fn button_action(screen: &mut String, button: &ButtonPress) {
-    let screen_number = screen.parse::<i64>().unwrap();
+    let screen_number = {
+        match screen.parse::<i64>() {
+            Ok(v) => v,
+            Err(e) => panic!("{e}: Cound not parse value from {}", screen),
+        }
+    };
     match button {
         ButtonPress::Append(v) => {
             if screen == "0" {
@@ -210,25 +221,84 @@ pub fn find_unique_numbers_for_buttons_bound(
     result
 }
 
-fn walk_tree<TN, TE>(
-    tree: &mut Tree<TN, TE>,
+fn walk_tree(
+    tree: &mut Tree<String, ButtonPress>,
     current_node: NodeId,
     buttons: &Vec<ButtonPress>,
-) -> HashSet<i64> {
-    todo!()
+    results: &mut BTreeSet<i64>,
+) {
+    for button in buttons {
+        let current_node = tree.get_node(current_node).unwrap();
+        let screen_prev = current_node.data().to_string();
+        let mut screen = screen_prev.clone();
+
+        let edges_from_root = match tree.get_edges_from_root(current_node.id()) {
+            Ok(edges) => edges,
+            Err(e) => match e {
+                super::tree::GetParentNodeError::NodeNotFound => panic!("Node not found"),
+                super::tree::GetParentNodeError::IsRoot => vec![],
+            },
+        };
+        // println!(">Edges from root {:?}", edges_from_root.len());
+        let mut used_buttons = edges_from_root
+            .into_iter()
+            .map(|edge| edge.data())
+            .collect::<Vec<_>>();
+        used_buttons.push(button);
+        button_action(&mut screen, &button);
+        // println!(" Screen: {} by using buttons: {:?}", screen, used_buttons);
+        if screen.len() <= 4 && screen != screen_prev {
+            // println!("adding node and inserting to result");
+            let node_id = tree
+                .add_node(current_node.id(), screen.clone(), button.clone())
+                .unwrap();
+            // println!("set: {:?}", results);
+            let value = screen.parse().unwrap();
+            if results.insert(value) {
+                println!("Value: {value}");
+                // println!("Walking further as value was not in the set");
+                // if value is new in set walk further
+                walk_tree(&mut *tree, node_id, &buttons, results);
+            }
+        }
+    }
 }
 
-pub fn walk_button_combinations(buttons: Vec<ButtonPress>) -> HashSet<i64> {
-    let mut result = HashSet::new();
-    let mut tree = Tree::new(format!("0")); // tree nodes are screen, edges are buttons
-    for button in &buttons {
-        let mut screen = tree.get_root().data().to_string();
-        button_action(&mut screen, &button);
-        let node_id = tree.add_node(tree.get_root().id(), screen, button).unwrap();
-        let node_set = walk_tree(&mut tree, node_id, &buttons);
-        result.extend(node_set);
+fn walk_tree_looping(
+    tree: &mut Tree<String, ButtonPress>,
+    current_node: NodeId,
+    buttons: &Vec<ButtonPress>,
+    results: &mut BTreeSet<i64>,
+) {
+    let mut stack = vec![current_node];
+
+    while let Some(current_node) = stack.pop() {
+        for button in buttons {
+            let screen_prev = tree.get_node(current_node).unwrap().data();
+            let mut screen = screen_prev.clone();
+            button_action(&mut screen, button);
+
+            if screen.len() <= 4 && screen != *screen_prev {
+                let node_id = tree
+                    .add_node(current_node, screen.clone(), button.clone())
+                    .unwrap();
+                let value = screen.parse().unwrap();
+                if results.insert(value) {
+                    stack.push(node_id);
+                }
+            }
+        }
     }
-    result
+}
+
+pub fn walk_button_combinations(
+    buttons: Vec<ButtonPress>,
+) -> (Tree<String, ButtonPress>, BTreeSet<i64>) {
+    let mut result = BTreeSet::new();
+    let mut tree = Tree::new(format!("0")); // tree nodes are screen, edges are buttons
+    let root_id = tree.get_root().id();
+    walk_tree_looping(&mut tree, root_id, &buttons, &mut result);
+    (tree, result)
 }
 
 #[cfg(test)]
@@ -496,12 +566,22 @@ mod helpers_05_2_test {
 
     #[test]
     fn test_walk_button_combinations() {
+        // [oct] [1->9] [*9] [*5] [/3] [6] [bksp] [9] [0->2]
         let buttons = vec![
-            ButtonPress::Append(1),
-            ButtonPress::Multiply(4),
-            ButtonPress::Divide(4),
+            ButtonPress::ToOctal,
+            ButtonPress::Replace('1', '9'),
+            ButtonPress::Multiply(9),
+            ButtonPress::Multiply(5),
+            ButtonPress::Divide(3),
+            ButtonPress::Append(6),
+            ButtonPress::Backspace,
+            ButtonPress::Append(9),
+            ButtonPress::Replace('0', '2'),
         ];
-        let numbers = walk_button_combinations(buttons);
+        let (tree, numbers) = walk_button_combinations(buttons);
         println!("numbers: {:?}", numbers);
+        println!("sum: {}", numbers.iter().sum::<i64>());
+        // println!("tree: {tree}");
+        assert!(false);
     }
 }

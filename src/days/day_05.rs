@@ -1,5 +1,5 @@
 use crate::helpers::{
-    helpers_05::find_unique_numbers_for_buttons,
+    helpers_05::{find_unique_numbers_for_buttons, walk_button_combinations},
     parse_puzzle_input::{parse_mode, parse_puzzle_input},
 };
 
@@ -13,14 +13,24 @@ pub fn day_05_1() {
     let a = find_unique_numbers_for_buttons(&buttons);
     let total_sum = a.iter().sum::<i64>();
 
-    println!("Number: {:?}", total_sum);
+    println!("Result 05/1: {:?}", total_sum);
 }
 
 pub fn day_05_2() {
     let path = INPUT;
-    // let barcode =
-    // parse_puzzle_input(path, parse_mode::MultiLineBarCode).expect("Could not parse input");
-    // let r = parse_puzzle_input(path, parse_mode::TreeList).expect("Could not parse values");
+    let buttons =
+        parse_puzzle_input(path, parse_mode::ButtonCode).expect("Could not parse button codes");
 
-    // println!("Result 04/2: {result}");
+    let builder = std::thread::Builder::new().stack_size(32 * 1024 * 1024); // 32 MByte
+
+    let handler = builder
+        .spawn(|| {
+            let (tree, numbers) = walk_button_combinations(buttons);
+            println!("numbers: {:?}", numbers);
+            let sum = numbers.iter().sum::<i64>();
+            println!("Result 05/2: {sum}");
+            println!("Depth: {}", tree.find_longest_branch())
+        })
+        .unwrap();
+    handler.join().unwrap();
 }
