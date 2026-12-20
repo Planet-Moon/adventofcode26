@@ -19,6 +19,7 @@ day05 = [
     "tree",
 ]
 day06 = []
+day07 = []
 
 [dependencies]
 anyhow = "1.0.105"
