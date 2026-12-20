@@ -37,4 +37,11 @@ fn main() {
         day_05_1();
         day_05_2();
     }
+    #[cfg(feature = "day06")]
+    {
+        use crate::days::day_06::{day_06_1, day_06_2};
+
+        day_06_1();
+        day_06_2();
+    }
 }

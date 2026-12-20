@@ -8,5 +8,9 @@ pub mod helpers_03;
 pub mod helpers_04;
 #[cfg(feature = "day05")]
 pub mod helpers_05;
+#[cfg(feature = "day06")]
+pub mod helpers_06;
 pub mod parse_puzzle_input;
+
+#[cfg(feature = "tree")]
 pub mod tree;

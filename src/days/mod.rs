@@ -8,3 +8,5 @@ pub mod day_03;
 pub mod day_04;
 #[cfg(feature = "day05")]
 pub mod day_05;
+#[cfg(feature = "day06")]
+pub mod day_06;
