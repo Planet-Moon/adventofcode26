@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 #[derive(Debug)]
 struct LightNode {
@@ -41,7 +41,6 @@ impl Grid {
     }
 
     pub(crate) fn add_led(&mut self, input: &LightNode) {
-        println!(">add_led: {input:?}");
         if let Some(existing_edges) = self.data.get_mut(&input.id) {
             for new_edges in input.edges.iter() {
                 existing_edges.insert(*new_edges);
@@ -52,43 +51,98 @@ impl Grid {
         for edge in input.edges.iter() {
             if self.data.get(edge).is_none() {
                 self.data.insert(*edge, BTreeSet::new());
-                println!("implicitly created: {edge}");
             }
             let v = self.data.get_mut(edge).unwrap();
             v.insert(input.id);
-            println!("data: {:?}", self.data);
         }
     }
 
     pub(crate) fn grow_grid(&self) -> Vec<Vec<&u32>> {
         let square_width = self.data.len().isqrt();
         let mut result: Vec<Vec<Option<&u32>>> = vec![vec![None; square_width]; square_width];
-        let corners = self
+        let first_corner = self
             .data
             .iter()
-            .filter(|(_, edges)| edges.len() == 2)
-            .collect::<Vec<_>>();
-        println!("Corners: {:?}", corners);
-        assert_eq!(corners.len(), 4);
-        *result.first_mut().unwrap().first_mut().unwrap() = Some(corners[0].0);
-        *result.first_mut().unwrap().last_mut().unwrap() = Some(corners[1].0);
-        *result.last_mut().unwrap().first_mut().unwrap() = Some(corners[2].0);
-        *result.last_mut().unwrap().last_mut().unwrap() = Some(corners[3].0);
-        println!("result: {:?}", result);
-        let mut edges = self
+            .find(|(_, edges)| edges.len() == 2)
+            .unwrap();
+
+        *result.first_mut().unwrap().first_mut().unwrap() = Some(first_corner.0);
+
+        let mut border_pieces = self
             .data
             .iter()
-            .filter(|(_, edges)| edges.len() == 3)
-            .collect::<Vec<_>>();
-        while let Some(edge) = edges.pop() {
-            edges.push(edge); // place was not found yet
+            .filter(|(id, edges)| edges.len() <= 3 && *id != first_corner.0)
+            .collect::<VecDeque<_>>();
+        // go from first corner through edges until another corner is met
+        let mut index = 1;
+        let first_row = result.first_mut().unwrap();
+        while let Some((piece_id, piece_connections)) = border_pieces.pop_front() {
+            if piece_connections.contains(first_row[index - 1].unwrap()) {
+                first_row[index] = Some(piece_id);
+                index += 1;
+                if index >= square_width {
+                    break;
+                }
+            } else {
+                border_pieces.push_back((piece_id, piece_connections)); // place was not found yet
+            }
         }
+
+        let mut index = 1;
+        let mut first_column = result.iter_mut().map(|col| &mut col[0]).collect::<Vec<_>>();
+        while let Some((piece_id, piece_connections)) = border_pieces.pop_front() {
+            if piece_connections.contains(first_column[index - 1].unwrap()) {
+                *first_column[index] = Some(piece_id);
+                index += 1;
+                if index >= square_width {
+                    break;
+                }
+            } else {
+                border_pieces.push_back((piece_id, piece_connections)); // place was not found yet
+            }
+        }
+
         let mut middle_pieces = self
             .data
             .iter()
             .filter(|(_, edges)| edges.len() > 3)
-            .collect::<Vec<_>>();
-        todo!()
+            .collect::<VecDeque<_>>();
+        middle_pieces.append(&mut border_pieces);
+
+        while let Some((piece_id, piece_connections)) = middle_pieces.pop_front() {
+            if !try_place(&mut result, piece_id, piece_connections) {
+                middle_pieces.push_back((piece_id, piece_connections));
+            }
+        }
+
+        result
+            .into_iter()
+            .map(|r| r.into_iter().map(|e| e.unwrap()).collect::<Vec<_>>())
+            .collect::<Vec<_>>()
+    }
+}
+
+fn try_place<'a, 'b>(
+    result: &'b mut Vec<Vec<Option<&'a u32>>>,
+    piece_id: &'a u32,
+    connections: &BTreeSet<u32>,
+) -> bool {
+    let flattend_index = result
+        .iter()
+        .flatten()
+        .enumerate()
+        .find_map(|(idx, element)| if element.is_none() { Some(idx) } else { None })
+        .unwrap();
+    let square_width = result.len();
+    let row = flattend_index / square_width;
+    let col = flattend_index % square_width;
+    let row_known = result[row - 1][col].unwrap();
+    let col_known = result[row][col - 1].unwrap();
+    if connections.contains(row_known) && connections.contains(col_known) {
+        result[row][col] = Some(piece_id);
+        return true;
+    } else {
+        return false;
     }
 }
 
@@ -140,5 +194,8 @@ mod day06_test {
         println!("Grid: {:?}", grid);
         let grid = grid.grow_grid();
         println!("grid: {:?}", grid);
+        let middle_idx = grid.len() / 2;
+        println!("middle number: {}", grid[middle_idx][middle_idx]);
+        todo!()
     }
 }
