@@ -26,6 +26,10 @@ pub(crate) mod parse_mode {
     pub struct MultiLineBarCode;
     #[cfg(feature = "day05")]
     pub struct ButtonCode;
+    #[cfg(feature = "day06")]
+    pub struct LightNode;
+    #[cfg(feature = "day07")]
+    pub struct LocationDescription;
 }
 
 fn path_to_string(path: &Path) -> Result<String> {
@@ -37,6 +41,7 @@ fn path_to_string(path: &Path) -> Result<String> {
     Ok(buf)
 }
 
+#[cfg(feature = "day04")]
 fn path_to_string_vec(path: &Path) -> Result<Vec<String>> {
     let file = File::open(path)?;
     let reader = BufReader::new(file);
@@ -183,6 +188,65 @@ mod day05 {
         fn parse_str(input: &str) -> Result<Self::Output> {
             let lines = input.split_whitespace().collect::<Vec<&str>>();
             convert_to_button_press(&lines)
+        }
+    }
+}
+
+#[cfg(feature = "day06")]
+mod day06 {
+    use crate::helpers::helpers_06::LightNode;
+
+    use super::*;
+
+    impl Parser for parse_mode::LightNode {
+        type Output = Vec<crate::helpers::helpers_06::LightNode>;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let lines = path_to_string(path)?;
+            let lines = lines
+                .split_whitespace()
+                .map(LightNode::from)
+                .collect::<Vec<_>>();
+            Ok(lines)
+        }
+
+        #[cfg(test)]
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            let lines = input
+                .split_whitespace()
+                .map(LightNode::from)
+                .collect::<Vec<_>>();
+            Ok(lines)
+        }
+    }
+}
+
+#[cfg(feature = "day07")]
+mod day07 {
+    use crate::helpers::helpers_07::LocationDescription;
+
+    use super::*;
+
+    impl Parser for parse_mode::LocationDescription {
+        type Output = Vec<crate::helpers::helpers_07::LocationDescription>;
+
+        fn parse(path: &Path) -> Result<Self::Output> {
+            let lines = path_to_string(path)?;
+            let lines = lines
+                .split_whitespace()
+                .map(LocationDescription::from)
+                .collect::<Vec<_>>();
+            Ok(lines)
+        }
+
+        #[cfg(test)]
+        fn parse_str(input: &str) -> Result<Self::Output> {
+            let lines = input
+                .split('\n')
+                .filter(|line| line.len() > 0)
+                .map(LocationDescription::from)
+                .collect::<Vec<_>>();
+            Ok(lines)
         }
     }
 }

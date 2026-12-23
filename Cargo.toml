@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["day06"]
+default = ["day07"]
 tree = ["dep:itertools"]
 day01 = []
 day02 = ["day01"]
@@ -19,7 +19,7 @@ day05 = [
     "tree",
 ]
 day06 = []
-day07 = []
+day07 = ["dep:regex"]
 
 [dependencies]
 anyhow = "1.0.105"
